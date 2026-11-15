@@ -9,8 +9,12 @@ node_modules/
 !.env.example
 !.env.sample
 
+# Local environment overrides
+!.env.example
+
 # Build output
 dist/
+dist-server/
 build/
 out/
 .next/
@@ -51,6 +55,7 @@ logs/
 *.sqlite3
 *.db
 uploads/
+server/data/users.json
 
 # IDE and editor settings
 .idea/

@@ -1,4 +1,5 @@
 # Tóm tắt và đặc tả nền tảng
+
 ## Phần mềm bán quần áo và phụ kiện đa ngôn ngữ
 
 > Tài liệu này được tổng hợp từ `BAOCAO.pdf`, phạm vi **Chương I đến Chương III**.
@@ -60,10 +61,10 @@ ngôn ngữ **Tiếng Việt** và **Tiếng Anh** trên cùng một website.
 
 ## 1.2. Đối tượng sử dụng
 
-| Đối tượng | Mục đích sử dụng | Quyền chính |
-|---|---|---|
-| Customer | Mua sắm trên website | Đăng ký, đăng nhập, xem/lọc sản phẩm, quản lý giỏ, đặt hàng, đánh giá, theo dõi đơn |
-| Admin | Vận hành cửa hàng | Quản lý sản phẩm, đơn hàng, tài khoản khách hàng, thống kê và duyệt đánh giá |
+| Đối tượng | Mục đích sử dụng     | Quyền chính                                                                         |
+| --------- | -------------------- | ----------------------------------------------------------------------------------- |
+| Customer  | Mua sắm trên website | Đăng ký, đăng nhập, xem/lọc sản phẩm, quản lý giỏ, đặt hàng, đánh giá, theo dõi đơn |
+| Admin     | Vận hành cửa hàng    | Quản lý sản phẩm, đơn hàng, tài khoản khách hàng, thống kê và duyệt đánh giá        |
 
 Mọi request có quyền truy cập phải được xác thực và kiểm tra role. Customer không
 được truy cập các chức năng quản trị; Admin không mặc nhiên được sử dụng dữ liệu
@@ -113,16 +114,16 @@ User  Product  Cart   Order  Notification
 
 ### Các thành phần
 
-| Thành phần | Trách nhiệm |
-|---|---|
-| Frontend | Hiển thị giao diện, quản lý trạng thái trình duyệt, gửi request qua Gateway, đổi ngôn ngữ |
-| API Gateway | Cổng vào duy nhất, route request, kiểm tra JWT, chuyển tiếp language header, logging |
-| User Service | Đăng ký, đăng nhập, JWT, profile và role Customer/Admin |
-| Product Service | Sản phẩm, danh mục, biến thể, tồn kho, tìm kiếm, lọc, đánh giá |
-| Cart Service | Giỏ hàng, item, số lượng và tạm tính |
-| Order Service | Tạo đơn, lịch sử đơn, trạng thái đơn và thống kê |
-| Notification Service | Nhận sự kiện và gửi thông báo trong ứng dụng/email |
-| RabbitMQ | Giao tiếp bất đồng bộ cho các sự kiện không cần response ngay |
+| Thành phần           | Trách nhiệm                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| Frontend             | Hiển thị giao diện, quản lý trạng thái trình duyệt, gửi request qua Gateway, đổi ngôn ngữ |
+| API Gateway          | Cổng vào duy nhất, route request, kiểm tra JWT, chuyển tiếp language header, logging      |
+| User Service         | Đăng ký, đăng nhập, JWT, profile và role Customer/Admin                                   |
+| Product Service      | Sản phẩm, danh mục, biến thể, tồn kho, tìm kiếm, lọc, đánh giá                            |
+| Cart Service         | Giỏ hàng, item, số lượng và tạm tính                                                      |
+| Order Service        | Tạo đơn, lịch sử đơn, trạng thái đơn và thống kê                                          |
+| Notification Service | Nhận sự kiện và gửi thông báo trong ứng dụng/email                                        |
+| RabbitMQ             | Giao tiếp bất đồng bộ cho các sự kiện không cần response ngay                             |
 
 ### Nguyên tắc kiến trúc
 
@@ -143,29 +144,51 @@ công nghệ và triển khai độc lập.
 **Đánh đổi:** nhiều service và database khó vận hành hơn, network call tạo độ trễ,
 debug cần correlation ID, và các giao dịch liên service cần thiết kế nhất quán dữ liệu.
 
-## 1.5. Công nghệ dự kiến
+## 1.5. Nền tảng kỹ thuật
 
-| Khu vực | Công nghệ trong báo cáo | Ghi chú triển khai |
-|---|---|---|
-| Frontend | ReactJS, SPA | Nên thống nhất một bộ UI/component và quy ước state management |
-| i18n | i18next hoặc react-intl | Chọn một thư viện duy nhất, không trộn hai cơ chế |
-| Backend | Node.js/Express hoặc Spring Boot | Cần chốt stack cho từng service và chuẩn coding chung |
-| Database | MongoDB hoặc MySQL | Có thể khác nhau theo service nhưng phải thống nhất chiến lược vận hành |
-| Auth | JWT | Password phải hash, không lưu plain text |
-| Messaging | RabbitMQ | Dùng cho notification và các event bất đồng bộ |
-| API test | Postman | Mỗi service cần collection và environment riêng |
-| Version control | Git/GitHub | Branch, pull request và code review theo quy ước nhóm |
-| Runtime | Docker | Mỗi service có Dockerfile và cấu hình môi trường riêng |
+Công nghệ sử dụng trong hệ thống:
 
-### Các quyết định cần chốt trước khi code sâu
+- **React 19 + TypeScript + Vite:** được sử dụng để xây dựng giao diện người
+  dùng theo mô hình SPA (Single Page Application) cho Customer và Admin.
+  React Router quản lý điều hướng; TanStack Query quản lý dữ liệu từ API;
+  Zustand quản lý trạng thái phía trình duyệt.
+- **i18next + react-i18next:** được sử dụng để quản lý nội dung đa ngôn ngữ
+  trên giao diện. Hệ thống hỗ trợ chính thức tiếng Việt (`vi`) và tiếng Anh
+  (`en`), trong đó `vi` là ngôn ngữ mặc định. Frontend truyền ngôn ngữ qua
+  header `Accept-Language`.
+- **Node.js + NestJS + Fastify + TypeScript:** được sử dụng để phát triển
+  backend, xử lý logic nghiệp vụ và xây dựng API cho API Gateway cùng các
+  service độc lập. Các service gồm Identity, Catalog, Cart, Order và
+  Notification Service.
+- **PostgreSQL:** được sử dụng làm hệ quản trị cơ sở dữ liệu chính. Hệ thống
+  áp dụng mô hình Database per Service, gồm `identity_db`, `catalog_db`,
+  `cart_db`, `order_db` và `notification_db`. Mỗi service chỉ được truy cập
+  database do mình sở hữu.
+- **Prisma:** được sử dụng làm ORM và công cụ quản lý migration cho
+  PostgreSQL. Dữ liệu tiền tệ được lưu bằng số nguyên theo đơn vị nhỏ nhất,
+  không sử dụng `float` hoặc `double`.
+- **Redis:** được sử dụng cho cache và dữ liệu tạm thời, không thay thế
+  PostgreSQL làm nguồn dữ liệu chính của User hoặc Order Service.
+- **JWT + Argon2id:** JWT được sử dụng để xác thực và phân quyền người dùng;
+  Argon2id được sử dụng để băm mật khẩu. Access token có thời gian sống ngắn,
+  còn refresh token được lưu trong cookie `HttpOnly`, `Secure`, `SameSite`.
+- **API Gateway:** đóng vai trò là cổng giao tiếp public duy nhất giữa client và backend. Gateway định tuyến request, kiểm tra JWT và role cơ bản, xử lý CORS/rate limit, tạo `requestId`/`correlationId` và chuyển tiếp header `Accept-Language`.
+- **REST/JSON:** được sử dụng cho các request cần phản hồi ngay như đăng nhập, lấy sản phẩm, thao tác giỏ hàng, checkout và xem đơn hàng.
+- **RabbitMQ:** được sử dụng để giao tiếp bất đồng bộ giữa các service. Ví dụ,
+  Order Service phát sự kiện `ORDER_CREATED` để Notification Service tiếp
+  nhận và gửi thông báo. Lỗi Notification không được làm mất order; message
+  phải được retry và chuyển vào dead-letter queue khi cần.
+- **Postman/Newman, Vitest, React Testing Library, Supertest và Playwright:**
+  được sử dụng để kiểm thử API, unit, component, integration và end-to-end.
+- **Git/GitHub:** được sử dụng để quản lý mã nguồn, branch, pull request, code
+  review và GitHub Actions.
+- **Docker + Docker Compose:** được sử dụng để đóng gói và chạy frontend,
+  Gateway, các service, PostgreSQL, Redis và RabbitMQ trong môi trường thống
+  nhất, có thể tái lập.
 
-- Node.js/Express hay Spring Boot là stack chính?
-- MongoDB hay MySQL là database chính?
-- Một repository chứa toàn bộ service hay mỗi service một repository?
-- Frontend dùng i18next hay react-intl?
-- JWT lưu ở cookie httpOnly hay storage của trình duyệt?
-- Notification gửi in-app, email hay cả hai?
-- Thanh toán và vận chuyển có thuộc phiên bản đầu tiên không?
+Trong phạm vi MVP, hệ thống chưa triển khai Kubernetes, OpenSearch, Payment
+Service, Shipping Service riêng, ứng dụng mobile hoặc cổng thanh toán trực
+tuyến. Tồn kho đơn giản được quản lý trong Catalog Service.
 
 ---
 
@@ -196,13 +219,13 @@ debug cần correlation ID, và các giao dịch liên service cần thiết k�
 
 ### Quy tắc validate
 
-| Trường | Quy tắc |
-|---|---|
-| Họ tên | Bắt buộc, tối đa 50 ký tự |
-| Email | Bắt buộc, đúng định dạng, không trùng khi đăng ký |
-| Số điện thoại | Đúng 10 chữ số, không trùng khi đăng ký |
-| Mật khẩu | Tối thiểu 6 ký tự |
-| Xác nhận mật khẩu | Phải trùng mật khẩu |
+| Trường            | Quy tắc                                           |
+| ----------------- | ------------------------------------------------- |
+| Họ tên            | Bắt buộc, tối đa 50 ký tự                         |
+| Email             | Bắt buộc, đúng định dạng, không trùng khi đăng ký |
+| Số điện thoại     | Đúng 10 chữ số, không trùng khi đăng ký           |
+| Mật khẩu          | Tối thiểu 6 ký tự                                 |
+| Xác nhận mật khẩu | Phải trùng mật khẩu                               |
 
 Không trả về lỗi phân biệt “email đúng nhưng mật khẩu sai” để tránh làm lộ thông tin
 tài khoản. Validation ở frontend chỉ cải thiện trải nghiệm; backend vẫn phải validate
@@ -254,68 +277,62 @@ PENDING -> SHIPPING -> COMPLETED
     +--------> CANCELLED
 ```
 
-| Trạng thái | Ý nghĩa | Ai được chuyển |
-|---|---|---|
-| `PENDING` | Đã tạo, chờ xử lý | Hệ thống tạo đơn |
-| `SHIPPING` | Đang giao | Admin |
-| `COMPLETED` | Giao thành công | Admin |
-| `CANCELLED` | Đã hủy | Customer hoặc Admin theo chính sách |
+| Trạng thái  | Ý nghĩa           | Ai được chuyển                      |
+| ----------- | ----------------- | ----------------------------------- |
+| `PENDING`   | Đã tạo, chờ xử lý | Hệ thống tạo đơn                    |
+| `SHIPPING`  | Đang giao         | Admin                               |
+| `COMPLETED` | Giao thành công   | Admin                               |
+| `CANCELLED` | Đã hủy            | Customer hoặc Admin theo chính sách |
 
-### Điểm cần chốt
+### Quyết định cho MVP
 
-Báo cáo có hai mô tả khác nhau:
-
-- Bảng FR_10 nói Customer chỉ được hủy khi `PENDING`.
-- Phần diễn giải trạng thái nói yêu cầu hủy có thể xuất phát từ `PENDING` hoặc
-  `SHIPPING`, tùy chính sách.
-
-**Đề xuất cho MVP:** chỉ cho Customer hủy `PENDING`; Admin có quyền hủy theo chính
-  sách vận hành. Nếu cho phép hủy khi `SHIPPING`, cần bổ sung quy tắc hoàn hàng,
-  hoàn tiền và xử lý tồn kho.
+Customer chỉ được hủy đơn ở trạng thái `PENDING`. Admin được cập nhật trạng thái
+theo quyền vận hành. MVP không hỗ trợ hủy đơn ở trạng thái `SHIPPING`, vì chưa
+triển khai quy trình hoàn hàng, hoàn tiền và xử lý tồn kho tương ứng.
 
 ## 2.4. Yêu cầu chức năng của Customer
 
-| Mã | Chức năng | Quy tắc nghiệm thu | Service |
-|---|---|---|---|
-| FR-01 | Đăng ký | Email/SĐT hợp lệ và chưa tồn tại; password >= 6 ký tự | User |
-| FR-02 | Đăng nhập/đăng xuất | Xác thực và cấp JWT; role được kiểm tra | User |
-| FR-03 | Xem sản phẩm | Hiển thị danh sách và chi tiết Việt/Anh | Product |
-| FR-04 | Tìm kiếm/lọc | Lọc kết hợp từ khóa, giá, size, màu, loại | Product |
-| FR-05 | Đánh giá | 1–5 sao; chỉ người đã mua và đơn `COMPLETED` được đánh giá | Product |
-| FR-06 | Quản lý giỏ | Thêm, sửa, xóa; `0 < quantity <= stock` | Cart |
-| FR-07 | Xem tổng tiền | `subtotal = SUM(unitPrice * quantity)` | Cart |
-| FR-08 | Tạo đơn | Giỏ không rỗng, đủ kho, thông tin giao hàng hợp lệ | Order |
-| FR-09 | Xem đơn | Chỉ xem đơn của chính tài khoản | Order |
-| FR-10 | Hủy đơn | MVP: chỉ hủy khi `PENDING` | Order |
-| FR-11 | Nhận thông báo | Nhận event đăng ký, đặt hàng và đổi trạng thái | Notification |
-| FR-12 | Quản lý profile | Sửa họ tên/SĐT; không sửa email đăng nhập | User |
-| FR-13 | Đổi mật khẩu | Xác thực password hiện tại; password mới >= 6 ký tự | User |
+| Mã    | Chức năng           | Quy tắc nghiệm thu                                         | Service      |
+| ----- | ------------------- | ---------------------------------------------------------- | ------------ |
+| FR-01 | Đăng ký             | Email/SĐT hợp lệ và chưa tồn tại; password >= 6 ký tự      | User         |
+| FR-02 | Đăng nhập/đăng xuất | Xác thực và cấp JWT; role được kiểm tra                    | User         |
+| FR-03 | Xem sản phẩm        | Hiển thị danh sách và chi tiết Việt/Anh                    | Product      |
+| FR-04 | Tìm kiếm/lọc        | Lọc kết hợp từ khóa, giá, size, màu, loại                  | Product      |
+| FR-05 | Đánh giá            | 1–5 sao; chỉ người đã mua và đơn `COMPLETED` được đánh giá | Product      |
+| FR-06 | Quản lý giỏ         | Thêm, sửa, xóa; `0 < quantity <= stock`                    | Cart         |
+| FR-07 | Xem tổng tiền       | `subtotal = SUM(unitPrice * quantity)`                     | Cart         |
+| FR-08 | Tạo đơn             | Giỏ không rỗng, đủ kho, thông tin giao hàng hợp lệ         | Order        |
+| FR-09 | Xem đơn             | Chỉ xem đơn của chính tài khoản                            | Order        |
+| FR-10 | Hủy đơn             | MVP: chỉ hủy khi `PENDING`                                 | Order        |
+| FR-11 | Nhận thông báo      | Nhận event đăng ký, đặt hàng và đổi trạng thái             | Notification |
+| FR-12 | Quản lý profile     | Sửa họ tên/SĐT; không sửa email đăng nhập                  | User         |
+| FR-13 | Đổi mật khẩu        | Xác thực password hiện tại; password mới >= 6 ký tự        | User         |
 
 ## 2.5. Yêu cầu chức năng của Admin
 
-| Mã | Chức năng | Quy tắc nghiệm thu | Service |
-|---|---|---|---|
-| ADM-01 | Đăng nhập Admin | Chỉ role `Admin` được vào khu vực quản trị | User |
-| ADM-02 | Thêm sản phẩm | Giá và tồn kho không âm; có nội dung Việt/Anh | Product |
-| ADM-03 | Sửa sản phẩm | Cập nhật giá, tồn kho, mô tả và biến thể | Product |
-| ADM-04 | Xóa/ngừng bán | Sản phẩm từng có trong đơn nên chuyển `INACTIVE`, không xóa cứng | Product |
-| ADM-05 | Xem/lọc đơn | Lọc theo trạng thái | Order |
-| ADM-06 | Cập nhật trạng thái | Tuân thủ state transition; phát notification event | Order |
-| ADM-07 | Quản lý tài khoản | Tra cứu danh sách và chi tiết khách hàng | User |
-| ADM-08 | Thống kê đơn | Đếm đơn theo từng trạng thái | Order |
-| ADM-09 | Duyệt đánh giá | Ẩn spam hoặc nội dung vi phạm | Product |
+| Mã     | Chức năng           | Quy tắc nghiệm thu                                               | Service |
+| ------ | ------------------- | ---------------------------------------------------------------- | ------- |
+| ADM-01 | Đăng nhập Admin     | Chỉ role `Admin` được vào khu vực quản trị                       | User    |
+| ADM-02 | Thêm sản phẩm       | Giá và tồn kho không âm; có nội dung Việt/Anh                    | Product |
+| ADM-03 | Sửa sản phẩm        | Cập nhật giá, tồn kho, mô tả và biến thể                         | Product |
+| ADM-04 | Xóa/ngừng bán       | Sản phẩm từng có trong đơn nên chuyển `INACTIVE`, không xóa cứng | Product |
+| ADM-05 | Xem/lọc đơn         | Lọc theo trạng thái                                              | Order   |
+| ADM-06 | Cập nhật trạng thái | Tuân thủ state transition; phát notification event               | Order   |
+| ADM-07 | Quản lý tài khoản   | Tra cứu danh sách và chi tiết khách hàng                         | User    |
+| ADM-08 | Thống kê đơn        | Đếm đơn theo từng trạng thái                                     | Order   |
+| ADM-09 | Duyệt đánh giá      | Ẩn spam hoặc nội dung vi phạm                                    | Product |
 
 ## 2.6. Yêu cầu phi chức năng
 
-| Mã | Nhóm | Mục tiêu |
-|---|---|---|
-| NFR-01 | Performance | API danh sách sản phẩm và giỏ phản hồi dưới 1–2 giây trong môi trường test |
-| NFR-02 | Security | Password hash; JWT bắt buộc ở endpoint cần xác thực |
-| NFR-03 | Scalability | Có thể scale-out từng service độc lập |
+| Mã     | Nhóm            | Mục tiêu                                                                         |
+| ------ | --------------- | -------------------------------------------------------------------------------- |
+| NFR-01 | Performance     | API danh sách sản phẩm và giỏ phản hồi dưới 1–2 giây trong môi trường test       |
+| NFR-02 | Security        | Password hash; JWT bắt buộc ở endpoint cần xác thực                              |
+| NFR-03 | Scalability     | Có thể scale-out từng service độc lập                                            |
 | NFR-04 | Maintainability | Tổ chức theo trách nhiệm đơn nhất; thay đổi một service không buộc build toàn bộ |
-| NFR-05 | Availability | Notification lỗi không làm mất khả năng xem hàng hoặc đặt hàng |
-| NFR-06 | Compatibility | Chrome, Edge, Firefox; responsive desktop/mobile |
-| NFR-07 | Testability | API từng service test độc lập trước khi tích hợp frontend |
+| NFR-05 | Availability    | Notification lỗi không làm mất khả năng xem hàng hoặc đặt hàng                   |
+| NFR-06 | Compatibility   | Chrome, Edge, Firefox; responsive desktop/mobile                                 |
+| NFR-07 | Testability     | API từng service test độc lập trước khi tích hợp frontend                        |
 
 Các yêu cầu nên bổ sung khi phát triển thật:
 
@@ -349,14 +366,14 @@ Các yêu cầu nên bổ sung khi phát triển thật:
 
 ### Sự kiện thông báo
 
-| Event | Nội dung |
-|---|---|
-| `USER_REGISTERED` | Chào mừng tạo tài khoản thành công |
-| `ORDER_CREATED` | Đơn hàng được tạo thành công |
-| `ORDER_SHIPPING` | Đơn hàng đang được giao |
-| `ORDER_COMPLETED` | Đơn hàng đã giao thành công |
-| `ORDER_CANCELLED` | Đơn hàng đã bị hủy |
-| `REVIEW_SUBMITTED` | Đánh giá đã được ghi nhận |
+| Event              | Nội dung                           |
+| ------------------ | ---------------------------------- |
+| `USER_REGISTERED`  | Chào mừng tạo tài khoản thành công |
+| `ORDER_CREATED`    | Đơn hàng được tạo thành công       |
+| `ORDER_SHIPPING`   | Đơn hàng đang được giao            |
+| `ORDER_COMPLETED`  | Đơn hàng đã giao thành công        |
+| `ORDER_CANCELLED`  | Đơn hàng đã bị hủy                 |
+| `REVIEW_SUBMITTED` | Đánh giá đã được ghi nhận          |
 
 ---
 
@@ -582,14 +599,14 @@ Notification
 
 ## 3.6. Thiết kế giao diện
 
-| Màn hình | Thành phần | Hành động |
-|---|---|---|
-| Đăng nhập/Đăng ký | Logo, language switcher, form, lỗi validation | Đăng nhập, tạo tài khoản |
-| Danh sách sản phẩm | Search, filter giá/size/màu/loại, product card | Tìm kiếm, lọc, mở chi tiết |
-| Chi tiết sản phẩm | Ảnh, bản dịch, giá, biến thể, tồn kho, review | Chọn biến thể, thêm giỏ |
-| Giỏ hàng/Checkout | Item, số lượng, subtotal, thông tin nhận hàng | Sửa, xóa, đặt hàng |
-| Lịch sử đơn | Mã đơn, ngày, tổng tiền, trạng thái | Xem chi tiết, yêu cầu hủy |
-| Admin | Sản phẩm, đơn, user, review, dashboard | CRUD/ẩn, đổi trạng thái, tra cứu |
+| Màn hình           | Thành phần                                     | Hành động                        |
+| ------------------ | ---------------------------------------------- | -------------------------------- |
+| Đăng nhập/Đăng ký  | Logo, language switcher, form, lỗi validation  | Đăng nhập, tạo tài khoản         |
+| Danh sách sản phẩm | Search, filter giá/size/màu/loại, product card | Tìm kiếm, lọc, mở chi tiết       |
+| Chi tiết sản phẩm  | Ảnh, bản dịch, giá, biến thể, tồn kho, review  | Chọn biến thể, thêm giỏ          |
+| Giỏ hàng/Checkout  | Item, số lượng, subtotal, thông tin nhận hàng  | Sửa, xóa, đặt hàng               |
+| Lịch sử đơn        | Mã đơn, ngày, tổng tiền, trạng thái            | Xem chi tiết, yêu cầu hủy        |
+| Admin              | Sản phẩm, đơn, user, review, dashboard         | CRUD/ẩn, đổi trạng thái, tra cứu |
 
 ### Quy tắc UI
 
@@ -605,27 +622,27 @@ Notification
 
 Đây là danh mục định hướng, cần chuyển thành OpenAPI trước khi code tích hợp.
 
-| Method | Endpoint | Auth | Service |
-|---|---|---|---|
-| POST | `/api/auth/register` | Public | User |
-| POST | `/api/auth/login` | Public | User |
-| GET | `/api/products` | Public | Product |
-| GET | `/api/products/{id}` | Public | Product |
-| POST | `/api/products` | Admin | Product |
-| PUT | `/api/products/{id}` | Admin | Product |
-| DELETE/PATCH | `/api/products/{id}` | Admin | Product |
-| GET | `/api/cart` | Customer | Cart |
-| POST | `/api/cart/items` | Customer | Cart |
-| PATCH | `/api/cart/items/{id}` | Customer | Cart |
-| DELETE | `/api/cart/items/{id}` | Customer | Cart |
-| POST | `/api/orders` | Customer | Order |
-| GET | `/api/orders` | Customer/Admin | Order |
-| GET | `/api/orders/{id}` | Owner/Admin | Order |
-| PATCH | `/api/orders/{id}/status` | Admin | Order |
-| POST | `/api/orders/{id}/cancel` | Customer/Admin | Order |
-| POST | `/api/products/{id}/reviews` | Customer | Product |
-| PATCH | `/api/reviews/{id}/moderation` | Admin | Product |
-| GET | `/api/notifications` | Customer | Notification |
+| Method       | Endpoint                       | Auth           | Service      |
+| ------------ | ------------------------------ | -------------- | ------------ |
+| POST         | `/api/auth/register`           | Public         | User         |
+| POST         | `/api/auth/login`              | Public         | User         |
+| GET          | `/api/products`                | Public         | Product      |
+| GET          | `/api/products/{id}`           | Public         | Product      |
+| POST         | `/api/products`                | Admin          | Product      |
+| PUT          | `/api/products/{id}`           | Admin          | Product      |
+| DELETE/PATCH | `/api/products/{id}`           | Admin          | Product      |
+| GET          | `/api/cart`                    | Customer       | Cart         |
+| POST         | `/api/cart/items`              | Customer       | Cart         |
+| PATCH        | `/api/cart/items/{id}`         | Customer       | Cart         |
+| DELETE       | `/api/cart/items/{id}`         | Customer       | Cart         |
+| POST         | `/api/orders`                  | Customer       | Order        |
+| GET          | `/api/orders`                  | Customer/Admin | Order        |
+| GET          | `/api/orders/{id}`             | Owner/Admin    | Order        |
+| PATCH        | `/api/orders/{id}/status`      | Admin          | Order        |
+| POST         | `/api/orders/{id}/cancel`      | Customer/Admin | Order        |
+| POST         | `/api/products/{id}/reviews`   | Customer       | Product      |
+| PATCH        | `/api/reviews/{id}/moderation` | Admin          | Product      |
+| GET          | `/api/notifications`           | Customer       | Notification |
 
 Mọi API nên thống nhất:
 
@@ -643,35 +660,35 @@ language và quy tắc HTTP status trước khi frontend gọi API.
 
 ## 3.8. Ma trận truy vết
 
-| Nhu cầu | Use case | Service | Dữ liệu chính | Test tối thiểu |
-|---|---|---|---|---|
-| Đăng nhập an toàn | Đăng nhập | User/Gateway | User, JWT | Sai mật khẩu không lộ chi tiết |
-| Mua sản phẩm | Đặt hàng | Cart/Product/Order | Cart, Variant, Order | Hết kho không tạo đơn |
-| Theo dõi đơn | Xem đơn | Order | Order | Customer không xem đơn người khác |
-| Quản lý bán hàng | Cập nhật trạng thái | Order/Notification | Order, Event | Sai transition bị từ chối |
-| Song ngữ | Đổi ngôn ngữ | Frontend/Gateway/Product | Translation fields | Đổi ngôn ngữ không mất state |
-| Đánh giá | Gửi/duyệt review | Product | Review, Order snapshot | Chưa mua/chưa hoàn tất không đánh giá |
+| Nhu cầu           | Use case            | Service                  | Dữ liệu chính          | Test tối thiểu                        |
+| ----------------- | ------------------- | ------------------------ | ---------------------- | ------------------------------------- |
+| Đăng nhập an toàn | Đăng nhập           | User/Gateway             | User, JWT              | Sai mật khẩu không lộ chi tiết        |
+| Mua sản phẩm      | Đặt hàng            | Cart/Product/Order       | Cart, Variant, Order   | Hết kho không tạo đơn                 |
+| Theo dõi đơn      | Xem đơn             | Order                    | Order                  | Customer không xem đơn người khác     |
+| Quản lý bán hàng  | Cập nhật trạng thái | Order/Notification       | Order, Event           | Sai transition bị từ chối             |
+| Song ngữ          | Đổi ngôn ngữ        | Frontend/Gateway/Product | Translation fields     | Đổi ngôn ngữ không mất state          |
+| Đánh giá          | Gửi/duyệt review    | Product                  | Review, Order snapshot | Chưa mua/chưa hoàn tất không đánh giá |
 
 ---
 
-# 4. Các điểm chưa hoàn tất cần chốt
+# 4. Các quyết định đã chốt và backlog mở rộng
 
-Danh sách này được tách riêng để nhóm dễ biến thành issue/task:
+Các quyết định nền tảng kỹ thuật đã được chốt trong mục 1.5. Những nội dung sau
+không thuộc MVP và chỉ được triển khai khi nhóm mở rộng phạm vi:
 
-- [ ] Chốt backend framework cho từng service.
-- [ ] Chốt MongoDB hoặc MySQL và chiến lược migration.
-- [ ] Chốt cấu trúc repository và quy tắc branch.
-- [ ] Chốt trạng thái đơn và quyền hủy ở trạng thái `SHIPPING`.
-- [ ] Chốt cơ chế reserve/release tồn kho khi tạo hoặc hủy đơn.
-- [ ] Chốt thanh toán: chưa có, COD hay tích hợp gateway.
-- [ ] Chốt giao vận: chỉ lưu địa chỉ hay tích hợp đơn vị vận chuyển.
-- [ ] Chốt cách lưu bản dịch sản phẩm: cột riêng, JSON hay translation table.
-- [ ] Chốt nơi lưu JWT và thời hạn access/refresh token.
-- [ ] Chốt kênh notification: in-app, email hoặc cả hai.
-- [ ] Chốt pagination, sort và filter contract cho Product/Order.
-- [ ] Chốt chuẩn lỗi, HTTP status và `errorCode`.
-- [ ] Chốt logging, tracing, health check và monitoring.
-- [ ] Chốt mức test: unit, integration, contract và end-to-end.
+- Cơ chế reserve/release tồn kho nâng cao hoặc Inventory Service riêng.
+- Thanh toán trực tuyến, COD và quy trình hoàn tiền.
+- Tích hợp đơn vị vận chuyển và theo dõi vận đơn.
+- Email notification ngoài in-app notification.
+- OpenSearch cho tìm kiếm quy mô lớn.
+- Kubernetes hoặc Azure Container Apps.
+
+Các hạng mục kỹ thuật phải hoàn thiện trong MVP:
+
+- [ ] Hoàn thiện pagination, sort và filter contract cho Product/Order.
+- [ ] Hoàn thiện chuẩn lỗi, HTTP status và `errorCode`.
+- [ ] Hoàn thiện logging, tracing, health check và monitoring cơ bản.
+- [ ] Hoàn thiện unit, integration, contract và end-to-end test.
 
 # 5. Thứ tự phát triển đề xuất
 

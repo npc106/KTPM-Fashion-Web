@@ -1,12 +1,18 @@
 # KTPM-Fashion-Web
 
-## Frontend storefront prototype
+## Fashion House - Multi-language E-Commerce Microservices MVP
 
-The current frontend slice is a React + TypeScript storefront prototype built
-with Vite. It includes the reference screens from `Hình/`: login, product
-listing/filtering, product details with cart summary, and order overview. The
-shopping data remains mocked so the team can review the UI before the User,
-Product, Cart and Order Services exist.
+The project contains a React 19 + TypeScript storefront and a Node.js + Express + TypeScript backend implementing the 5 logical microservices (`identity_service`, `catalog_service`, `cart_service`, `order_service`, `notification_service`) following the **Database per Service** pattern in PostgreSQL.
+
+### Implemented Features (Đề tài 2)
+1. **Đăng ký / Đăng nhập (`identity_service`)**: Customer registration, login, session restore, and Admin account management.
+2. **Quản lý sản phẩm (`catalog_service`)**: Bilingual VI/EN product catalog, variant/stock management, Admin product CRUD and status toggling (`ACTIVE` / `INACTIVE`).
+3. **Tìm kiếm và lọc sản phẩm (`catalog_service`)**: Combined search by keyword, price range, size, color, category, and sorting.
+4. **Giỏ hàng (`cart_service`)**: Persistent per-customer cart in PostgreSQL (`cart_service.carts` & `cart_service.cart_items`), quantity adjustments, and subtotal calculation.
+5. **Đặt hàng (`order_service`)**: Checkout with shipping validation, `Idempotency-Key` protection, stock verification/deduction, and `order_items` snapshot storage.
+6. **Quản lý đơn hàng (`order_service`)**: Customer order history, `PENDING` order cancellation, and Admin state machine transitions (`PENDING -> SHIPPING -> COMPLETED / CANCELLED`) with revenue statistics.
+7. **Đánh giá sản phẩm (`catalog_service`)**: 1–5 star ratings and comments stored in `catalog_service.reviews`, verified against `COMPLETED` orders (`FR-05`), plus Admin review moderation (`VISIBLE` / `HIDDEN`).
+8. **Hỗ trợ Việt / Anh (`i18n` + bilingual schema)**: Instant VI/EN switching across Customer and Admin interfaces and bilingual notifications (`notification_service`).
 
 ### Run locally
 
@@ -15,18 +21,36 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Vite. The demo account is:
+In a second terminal:
 
-```text
-Email:    demo@example.com
-Password: password123
+```powershell
+npm run dev:server
 ```
 
-After signing in, use:
+To start the PostgreSQL database first:
+
+```powershell
+docker compose up -d identity-db
+Copy-Item .env.example .env
+npm run dev:server
+```
+
+Open the URL printed by Vite. The development administrator account is:
 
 ```text
-Email:    demo@example.com
-Password: password123
+Email:    admin@fashionhouse.local
+Password: Admin123!
+```
+
+The backend endpoints currently include:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+GET  /api/auth/me
+GET  /api/admin/stats
+GET  /api/admin/users
+PATCH /api/admin/users/:id/status
 ```
 
 The storefront currently mocks:
@@ -44,7 +68,7 @@ The storefront currently mocks:
 src/
 ├── features/
 │   └── auth/
-│       ├── auth.api.ts         # Replace mock login with the User Service client
+│       ├── auth.api.ts         # User Service HTTP client
 │       ├── auth.types.ts       # Request/session/error contracts
 │       └── auth.validation.ts  # Client-side validation only
 │   └── catalog/
@@ -56,21 +80,20 @@ src/
 └── styles.css
 ```
 
-### Connecting the real backend later
+### Database
 
-Replace `src/features/auth/auth.api.ts` with an HTTP client that calls the
-agreed API contract, for example:
+The complete logical PostgreSQL schema for the five services is in
+[`database/schema.sql`](./database/schema.sql). The Identity Service migration
+used by Docker is [`database/identity-schema.sql`](./database/identity-schema.sql).
+The Identity Service now stores accounts in PostgreSQL. The `identity_service.users`
+table is the only owner of identity data; Catalog, Cart, Order and Notification
+use their own schemas and reference users by UUID only.
 
-```text
-POST /api/auth/login
-Content-Type: application/json
-Accept-Language: vi
-```
+The implementation and test plan are documented in
+[`CHUONG-IV-TRIEN-KHAI.md`](./CHUONG-IV-TRIEN-KHAI.md).
 
-The UI expects a session containing an access token and a user role. Token
-storage, refresh-token handling and route protection should be implemented
-centrally after the User Service contract is finalized. Client-side validation
-must not replace validation and authorization in the backend.
+Hướng dẫn cài đặt đầy đủ cho máy mới nằm tại
+[SETUP-MAY-MOI.md](./SETUP-MAY-MOI.md).
 
 The mock catalog is intentionally isolated in `src/features/catalog`. Replace
 the `mockProducts` import with a Product Service adapter when the API contract

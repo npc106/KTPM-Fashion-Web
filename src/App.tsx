@@ -1,39 +1,90 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { login } from "./features/auth/auth.api";
-import type { LoginRequest } from "./features/auth/auth.types";
-import { validateLogin } from "./features/auth/auth.validation";
+import {
+  login,
+  logout,
+  register,
+  restoreSession,
+} from "./features/auth/auth.api";
+import type {
+  AuthSession,
+  LoginRequest,
+  RegisterRequest,
+} from "./features/auth/auth.types";
+import {
+  validateLogin,
+  validateRegister,
+} from "./features/auth/auth.validation";
 import CatalogPage from "./features/catalog/CatalogPage";
+import AdminPage from "./features/admin/AdminPage";
 
-const initialValues: LoginRequest = {
+const initialLogin: LoginRequest = {
   email: "",
   password: "",
   rememberMe: false,
 };
 
+const initialRegister: RegisterRequest = {
+  fullName: "",
+  email: "",
+  phone: "",
+  password: "",
+  confirmPassword: "",
+};
+
+type AuthMode = "login" | "register";
+type FormErrors = Record<string, string | undefined>;
+
 function App() {
   const { t, i18n } = useTranslation();
-  const [values, setValues] = useState(initialValues);
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>(
-    {},
-  );
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [loginValues, setLoginValues] = useState(initialLogin);
+  const [registerValues, setRegisterValues] = useState(initialRegister);
+  const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<
     { type: "success" | "error"; message: string } | undefined
   >();
   const [showPassword, setShowPassword] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [session, setSession] = useState<AuthSession>();
+  const [isRestoring, setIsRestoring] = useState(true);
 
-  function updateField(field: keyof LoginRequest, value: string | boolean) {
-    setValues((current) => ({ ...current, [field]: value }));
+  useEffect(() => {
+    void restoreSession().then((restored) => {
+      setSession(restored);
+      setIsRestoring(false);
+    });
+  }, []);
+
+  function switchMode(nextMode: AuthMode) {
+    setMode(nextMode);
+    setErrors({});
+    setFeedback(undefined);
+    setShowPassword(false);
+  }
+
+  function updateLoginField(
+    field: keyof LoginRequest,
+    value: string | boolean,
+  ) {
+    setLoginValues((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+    setFeedback(undefined);
+  }
+
+  function updateRegisterField(field: keyof RegisterRequest, value: string) {
+    setRegisterValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setFeedback(undefined);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateLogin(values, t);
-    setErrors(nextErrors);
+    const nextErrors =
+      mode === "login"
+        ? validateLogin(loginValues, t)
+        : validateRegister(registerValues, t);
+    setErrors({ ...nextErrors });
     setFeedback(undefined);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -42,11 +93,30 @@ function App() {
 
     setIsSubmitting(true);
     try {
-      await login(values);
-      setIsAuthenticated(true);
-      setFeedback({ type: "success", message: t("success") });
-    } catch {
-      setFeedback({ type: "error", message: t("invalidCredentials") });
+      if (mode === "login") {
+        const nextSession = await login(loginValues);
+        setSession(nextSession);
+        setFeedback({ type: "success", message: t("success") });
+      } else {
+        await register(registerValues);
+        setRegisterValues(initialRegister);
+        switchMode("login");
+        setFeedback({
+          type: "success",
+          message: t("registrationSuccess"),
+        });
+      }
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      setFeedback({
+        type: "error",
+        message:
+          code === "EMAIL_ALREADY_EXISTS" || code === "ACCOUNT_ALREADY_EXISTS"
+            ? t("emailAlreadyExists")
+            : code === "NETWORK_ERROR"
+              ? t("networkError")
+            : t("invalidCredentials"),
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -59,9 +129,41 @@ function App() {
     document.documentElement.lang = nextLanguage;
   }
 
-  if (isAuthenticated) {
-    return <CatalogPage onLogout={() => setIsAuthenticated(false)} />;
+  if (isRestoring) {
+    return <main className="loading-screen">{t("loading")}</main>;
   }
+
+  if (session?.user.role === "ADMIN") {
+    return (
+      <AdminPage
+        user={session.user}
+        onLogout={() => {
+          logout();
+          setSession(undefined);
+        }}
+      />
+    );
+  }
+
+  if (session) {
+    return (
+      <CatalogPage
+        user={session.user}
+        onUserUpdated={(updatedUser) =>
+          setSession((cur) => (cur ? { ...cur, user: updatedUser } : cur))
+        }
+        onLogout={() => {
+          logout();
+          setSession(undefined);
+        }}
+      />
+    );
+  }
+
+  const isRegistering = mode === "register";
+  const passwordErrorId = isRegistering
+    ? "register-password-error"
+    : "password-error";
 
   return (
     <main className="auth-shell">
@@ -73,7 +175,7 @@ function App() {
         </div>
         <div className="brand-note">
           <span>“</span>
-          <p>Wear what feels like you.</p>
+          <p>{t("brandNote")}</p>
         </div>
       </section>
 
@@ -90,10 +192,31 @@ function App() {
 
         <div className="form-content">
           <p className="eyebrow">{t("eyebrow")}</p>
-          <h1>{t("title")}</h1>
-          <p className="subtitle">{t("subtitle")}</p>
+          <h1>{isRegistering ? t("registerTitle") : t("title")}</h1>
+          <p className="subtitle">
+            {isRegistering ? t("registerSubtitle") : t("subtitle")}
+          </p>
 
           <form onSubmit={handleSubmit} noValidate>
+            {isRegistering && (
+              <div className="field">
+                <label htmlFor="fullName">{t("name")}</label>
+                <input
+                  id="fullName"
+                  name="fullName"
+                  type="text"
+                  autoComplete="name"
+                  placeholder={t("namePlaceholder")}
+                  value={registerValues.fullName}
+                  onChange={(event) =>
+                    updateRegisterField("fullName", event.target.value)
+                  }
+                  aria-invalid={Boolean(errors.fullName)}
+                />
+                {errors.fullName && <p className="field-error">{errors.fullName}</p>}
+              </div>
+            )}
+
             <div className="field">
               <label htmlFor="email">{t("email")}</label>
               <input
@@ -102,39 +225,68 @@ function App() {
                 type="email"
                 autoComplete="email"
                 placeholder={t("emailPlaceholder")}
-                value={values.email}
-                onChange={(event) => updateField("email", event.target.value)}
+                value={isRegistering ? registerValues.email : loginValues.email}
+                onChange={(event) =>
+                  isRegistering
+                    ? updateRegisterField("email", event.target.value)
+                    : updateLoginField("email", event.target.value)
+                }
                 aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? "email-error" : undefined}
               />
-              {errors.email && (
-                <p className="field-error" id="email-error">
-                  {errors.email}
-                </p>
-              )}
+              {errors.email && <p className="field-error">{errors.email}</p>}
             </div>
+
+            {isRegistering && (
+              <div className="field">
+                <label htmlFor="phone">{t("phone")}</label>
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  placeholder={t("phonePlaceholder")}
+                  value={registerValues.phone}
+                  onChange={(event) =>
+                    updateRegisterField("phone", event.target.value)
+                  }
+                  aria-invalid={Boolean(errors.phone)}
+                />
+                {errors.phone && <p className="field-error">{errors.phone}</p>}
+              </div>
+            )}
 
             <div className="field">
               <div className="label-row">
                 <label htmlFor="password">{t("password")}</label>
-                <button className="text-button" type="button">
-                  {t("forgot")}
-                </button>
+                {!isRegistering && (
+                  <button className="text-button" type="button">
+                    {t("forgot")}
+                  </button>
+                )}
               </div>
               <div className="password-input">
                 <input
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
+                  autoComplete={
+                    isRegistering ? "new-password" : "current-password"
+                  }
                   placeholder={t("passwordPlaceholder")}
-                  value={values.password}
+                  value={
+                    isRegistering
+                      ? registerValues.password
+                      : loginValues.password
+                  }
                   onChange={(event) =>
-                    updateField("password", event.target.value)
+                    isRegistering
+                      ? updateRegisterField("password", event.target.value)
+                      : updateLoginField("password", event.target.value)
                   }
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={
-                    errors.password ? "password-error" : undefined
+                    errors.password ? passwordErrorId : undefined
                   }
                 />
                 <button
@@ -149,22 +301,45 @@ function App() {
                 </button>
               </div>
               {errors.password && (
-                <p className="field-error" id="password-error">
+                <p className="field-error" id={passwordErrorId}>
                   {errors.password}
                 </p>
               )}
             </div>
 
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={values.rememberMe}
-                onChange={(event) =>
-                  updateField("rememberMe", event.target.checked)
-                }
-              />
-              <span>{t("remember")}</span>
-            </label>
+            {isRegistering && (
+              <div className="field">
+                <label htmlFor="confirmPassword">{t("confirmPassword")}</label>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder={t("confirmPasswordPlaceholder")}
+                  value={registerValues.confirmPassword}
+                  onChange={(event) =>
+                    updateRegisterField("confirmPassword", event.target.value)
+                  }
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                />
+                {errors.confirmPassword && (
+                  <p className="field-error">{errors.confirmPassword}</p>
+                )}
+              </div>
+            )}
+
+            {!isRegistering && (
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={loginValues.rememberMe}
+                  onChange={(event) =>
+                    updateLoginField("rememberMe", event.target.checked)
+                  }
+                />
+                <span>{t("remember")}</span>
+              </label>
+            )}
 
             {feedback && (
               <p className={`feedback ${feedback.type}`} role="status">
@@ -177,22 +352,34 @@ function App() {
               type="submit"
               disabled={isSubmitting}
             >
-              {isSubmitting ? t("loading") : t("submit")}
+              {isSubmitting
+                ? isRegistering
+                  ? t("registerLoading")
+                  : t("loading")
+                : isRegistering
+                  ? t("registerSubmit")
+                  : t("submit")}
               {!isSubmitting && <span aria-hidden="true">→</span>}
             </button>
           </form>
 
           <p className="register-prompt">
-            {t("noAccount")}{" "}
-            <button className="text-button register-button" type="button">
-              {t("register")}
+            {isRegistering ? t("hasAccount") : t("noAccount")}{" "}
+            <button
+              className="text-button register-button"
+              type="button"
+              onClick={() => switchMode(isRegistering ? "login" : "register")}
+            >
+              {isRegistering ? t("login") : t("register")}
             </button>
           </p>
 
-          <aside className="demo-note">
-            <strong>{t("demoTitle")}</strong>
-            <span>{t("demoText")}</span>
-          </aside>
+          {!isRegistering && (
+            <aside className="demo-note">
+              <strong>{t("demoTitle")}</strong>
+              <span>{t("demoText")}</span>
+            </aside>
+          )}
         </div>
       </section>
     </main>
