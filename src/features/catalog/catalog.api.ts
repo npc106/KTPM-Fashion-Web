@@ -293,6 +293,29 @@ export async function fetchAdminProducts(): Promise<ProductItem[]> {
   return res.products;
 }
 
+/** Uploads a product photo (admin only) and returns its URL for `image`. */
+export async function uploadProductImageApi(file: File): Promise<string> {
+  const response = await fetch("/api/uploads/product-image", {
+    method: "POST",
+    headers: {
+      "Content-Type": file.type,
+      Authorization: `Bearer ${getAccessToken() ?? ""}`,
+    },
+    body: file,
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    url?: string;
+    code?: string;
+    message?: string;
+  };
+  if (!response.ok || !body.url) {
+    throw Object.assign(new Error(body.message ?? "Upload failed"), {
+      code: body.code,
+    });
+  }
+  return body.url;
+}
+
 /** One size + colour line with its own stock, as entered by the admin. */
 export interface AdminVariantInput {
   size: string;

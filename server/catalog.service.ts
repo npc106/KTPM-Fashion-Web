@@ -112,7 +112,7 @@ const SEED_PRODUCTS: Array<{
       "A lightweight, polished set for days that call for effortless elegance.",
     price: 890000,
     image:
-      "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Ramallah_woman2.jpg/960px-Ramallah_woman2.jpg",
     colors: ["Đen", "Be"],
     sizes: ["S", "M", "L"],
   },
@@ -127,7 +127,7 @@ const SEED_PRODUCTS: Array<{
       "A fluid silhouette that moves from workday to evening with ease.",
     price: 589000,
     image:
-      "https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?auto=format&fit=crop&w=900&q=85",
+      "https://upload.wikimedia.org/wikipedia/commons/5/5f/Blouse.jpg",
     colors: ["Trắng", "Xanh navy", "Be"],
     sizes: ["S", "M", "L", "XL"],
   },
@@ -142,7 +142,7 @@ const SEED_PRODUCTS: Array<{
       "A clean cut that adds the perfect layer to a modern wardrobe.",
     price: 1250000,
     image:
-      "https://images.unsplash.com/photo-1591369822096-ffd140ec948f?auto=format&fit=crop&w=900&q=85",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Skirt_suit.tif/lossy-page1-960px-Skirt_suit.tif.jpg",
     colors: ["Đen", "Be"],
     sizes: ["S", "M", "L"],
   },
@@ -171,7 +171,7 @@ const SEED_PRODUCTS: Array<{
       "A flattering silhouette with just the right amount of structure.",
     price: 549000,
     image:
-      "https://images.unsplash.com/photo-1506629905607-d9d6adf5cda4?auto=format&fit=crop&w=900&q=85",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Trousers%2C_man%27s_%28AM_220-1%29.jpg/960px-Trousers%2C_man%27s_%28AM_220-1%29.jpg",
     colors: ["Xanh navy", "Be", "Rêu"],
     sizes: ["S", "M", "L", "XL"],
   },
@@ -244,7 +244,7 @@ const SEED_PRODUCTS: Array<{
       "Clean-cut chino shorts crafted from stretch cotton twill for all-day movement.",
     price: 349000,
     image:
-      "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?auto=format&fit=crop&w=900&q=85",
+      "https://upload.wikimedia.org/wikipedia/commons/1/1b/Jawaharlal_Nehru_Khaki_Shorts.jpg",
     colors: ["Be", "Đen", "Xanh navy", "Rêu"],
     sizes: ["S", "M", "L", "XL"],
   },
@@ -274,7 +274,7 @@ const SEED_PRODUCTS: Array<{
       "Lustrous satin silk scarf versatile enough for neck styling, hair, or bag accenting.",
     price: 245000,
     image:
-      "https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=900&q=85",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Colored_silk_scarf_from_India_01.jpg/960px-Colored_silk_scarf_from_India_01.jpg",
     colors: ["Be", "Trắng", "Xanh navy"],
     sizes: ["ONE SIZE"],
   },
@@ -621,7 +621,7 @@ export async function listCatalogProducts(options?: {
       price: Number(row.price),
       image:
         parsedImages[0] ??
-        "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85",
+        "",
       images: parsedImages,
       colors: colors.length > 0 ? colors : ["Đen"],
       sizes: sizes.length > 0 ? sizes : ["M"],
@@ -692,7 +692,7 @@ export async function createCatalogProduct(input: {
   const id = randomUUID();
   const imageUrl =
     input.image?.trim() ||
-    "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85";
+    "";
   const variantInputs = normalizeVariantInputs(input.variants);
   if (variantInputs.length === 0) {
     throw new Error("At least one size/colour variant is required");

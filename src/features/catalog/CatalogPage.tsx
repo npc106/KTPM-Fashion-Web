@@ -101,12 +101,27 @@ function ProductVisual({
   product: ProductItem;
   locale?: "vi" | "en";
 }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
   const symbol =
     product.category === "ACCESSORIES"
       ? "▱"
       : product.id.includes("trousers") || product.id.includes("1105")
         ? "♧"
         : "♢";
+  if (product.image && product.image !== failedUrl) {
+    return (
+      <div
+        className={`product-visual visual-${product.category.toLowerCase()} has-photo`}
+      >
+        <img
+          src={product.image}
+          alt={product.name[locale]}
+          loading="lazy"
+          onError={() => setFailedUrl(product.image)}
+        />
+      </div>
+    );
+  }
   return (
     <div
       className={`product-visual visual-${product.category.toLowerCase()}`}

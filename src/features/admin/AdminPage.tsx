@@ -1,10 +1,11 @@
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getAccessToken } from "../auth/auth.api";
 import type { AuthSession } from "../auth/auth.types";
 import {
   createAdminProductApi,
   type AdminVariantInput,
+  uploadProductImageApi,
   fetchAdminOrders,
   fetchAdminProducts,
   fetchAdminReviews,
@@ -104,6 +105,9 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
   const [category, setCategory] = useState<ProductCategory>("CLOTHING");
   const [price, setPrice] = useState(450000);
   const [stockGrid, setStockGrid] = useState<Record<string, number>>({});
+  const [imageUrl, setImageUrl] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState<string>();
   const [sizesInput, setSizesInput] = useState("S, M, L");
   const [colorsInput, setColorsInput] = useState("Đen, Be");
   const sizeList = splitList(sizesInput);
@@ -218,6 +222,8 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
     setDescriptionEn(p.description.en);
     setCategory(p.category);
     setPrice(p.price);
+    setImageUrl(p.image ?? "");
+    setImageError(undefined);
     setSizesInput(p.sizes.join(", "));
     setColorsInput(p.colors.join(", "));
     // Keep each size+colour line's own stock; nothing is averaged.
@@ -237,8 +243,29 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
     setCategory("CLOTHING");
     setPrice(450000);
     setStockGrid({});
+    setImageUrl("");
+    setImageError(undefined);
     setSizesInput("S, M, L");
     setColorsInput("Đen, Be");
+  }
+
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // allow picking the same file again later
+    if (!file) return;
+    setImageError(undefined);
+    setIsUploadingImage(true);
+    try {
+      setImageUrl(await uploadProductImageApi(file));
+    } catch {
+      setImageError(
+        locale === "en"
+          ? "Could not upload the image. Use JPEG, PNG or WebP, up to 5 MB."
+          : "Không tải được ảnh. Dùng JPEG, PNG hoặc WebP, tối đa 5 MB.",
+      );
+    } finally {
+      setIsUploadingImage(false);
+    }
   }
 
   async function handleSaveProduct(event: FormEvent<HTMLFormElement>) {
@@ -263,6 +290,7 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
     try {
       if (editingProductId) {
         const updated = await updateAdminProductApi(editingProductId, {
+          image: imageUrl || undefined,
           nameVi,
           nameEn,
           descriptionVi,
@@ -279,6 +307,7 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
         );
       } else {
         const created = await createAdminProductApi({
+          image: imageUrl || undefined,
           nameVi,
           nameEn,
           descriptionVi,
@@ -658,6 +687,40 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
                     onChange={(e) => setColorsInput(e.target.value)}
                   />
                 </label>
+              </div>
+              <div className="product-photo-field">
+                <p className="variant-stock-title">
+                  {locale === "en" ? "Product photo" : "Ảnh sản phẩm"}
+                </p>
+                <div className="product-photo-row">
+                  <div className="product-photo-preview">
+                    {imageUrl ? (
+                      <img src={imageUrl} alt="" />
+                    ) : (
+                      <span>{locale === "en" ? "No photo" : "Chưa có ảnh"}</span>
+                    )}
+                  </div>
+                  <div>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => void handleImageChange(event)}
+                      disabled={isUploadingImage}
+                    />
+                    <p className="variant-stock-empty">
+                      {isUploadingImage
+                        ? locale === "en"
+                          ? "Uploading..."
+                          : "Đang tải ảnh..."
+                        : locale === "en"
+                          ? "JPEG, PNG or WebP, up to 5 MB."
+                          : "JPEG, PNG hoặc WebP, tối đa 5 MB."}
+                    </p>
+                    {imageError && (
+                      <p className="field-error">{imageError}</p>
+                    )}
+                  </div>
+                </div>
               </div>
               <div className="variant-stock">
                 <p className="variant-stock-title">

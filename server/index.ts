@@ -29,6 +29,14 @@ import {
 } from "./store.js";
 import { isValidEmail, isValidPhone, normalizePhone } from "./validation.js";
 import {
+  ACCEPTED_IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  UPLOAD_DIR,
+  UPLOAD_URL_PREFIX,
+  detectImageExtension,
+  saveProductImage,
+} from "./uploads.js";
+import {
   createCatalogProduct,
   normalizeVariantInputs,
   type VariantInput,
@@ -519,6 +527,42 @@ app.get(
     try {
       const products = await listCatalogProducts({ includeInactive: true });
       response.json({ products });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// Product photo upload (admin only). Accepts the raw image bytes and checks the
+// real file signature, not just the declared Content-Type.
+app.use(UPLOAD_URL_PREFIX, express.static(UPLOAD_DIR));
+app.post(
+  "/api/uploads/product-image",
+  requireAuth,
+  requireAdmin,
+  express.raw({
+    type: [...ACCEPTED_IMAGE_TYPES],
+    limit: MAX_IMAGE_BYTES,
+  }),
+  (request: AuthenticatedRequest, response, next) => {
+    try {
+      const body = request.body as unknown;
+      if (!Buffer.isBuffer(body) || body.length === 0) {
+        response.status(400).json({
+          code: "VALIDATION_ERROR",
+          message: "Send an image (JPEG, PNG or WebP) as the request body",
+        });
+        return;
+      }
+      const extension = detectImageExtension(body);
+      if (!extension) {
+        response.status(400).json({
+          code: "VALIDATION_ERROR",
+          message: "File is not a valid JPEG, PNG or WebP image",
+        });
+        return;
+      }
+      response.status(201).json({ url: saveProductImage(body, extension) });
     } catch (error) {
       next(error);
     }
@@ -1327,6 +1371,13 @@ app.use(
     response: Response,
     _next: NextFunction,
   ) => {
+    if ((error as { type?: string }).type === "entity.too.large") {
+      response.status(413).json({
+        code: "PAYLOAD_TOO_LARGE",
+        message: "File is larger than 5 MB",
+      });
+      return;
+    }
     console.error(error);
     response
       .status(500)
