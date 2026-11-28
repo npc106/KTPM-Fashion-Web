@@ -14,33 +14,101 @@ The project contains a React 19 + TypeScript storefront and a Node.js + Express 
 7. **Đánh giá sản phẩm (`catalog_service`)**: 1–5 star ratings and comments stored in `catalog_service.reviews`, verified against `COMPLETED` orders (`FR-05`), plus Admin review moderation (`VISIBLE` / `HIDDEN`).
 8. **Hỗ trợ Việt / Anh (`i18n` + bilingual schema)**: Instant VI/EN switching across Customer and Admin interfaces and bilingual notifications (`notification_service`).
 
-### Run locally
+### Chạy dự án trên máy local
+
+**Yêu cầu**
+- Node.js bản LTS (đã kiểm tra với Node 24) và npm.
+- Docker Desktop: chỉ cần khi muốn dùng PostgreSQL. Không có Docker thì backend vẫn chạy và lưu dữ liệu vào `server/data/*.json`.
+
+**1. Cài thư viện** (chỉ cần làm một lần)
 
 ```powershell
 npm install
-npm run dev
 ```
 
-In a second terminal:
+**2. Tạo file `.env`** (chỉ cần làm một lần, nếu chưa có)
 
 ```powershell
-npm run dev:server
+Copy-Item .env.example .env
 ```
 
-To start the PostgreSQL database first:
+`DATABASE_URL` trong `.env` trỏ tới PostgreSQL ở cổng 5432. Nếu PostgreSQL không chạy, backend tự chuyển sang lưu JSON và ghi cảnh báo trong log. Đây là hành vi bình thường.
+
+**3. (Tùy chọn) Bật PostgreSQL bằng Docker**
 
 ```powershell
 docker compose up -d identity-db
-Copy-Item .env.example .env
+docker compose ps
+```
+
+Chờ đến khi cột `STATUS` hiện `healthy`. Khi backend khởi động, nó tự tạo schema, 12 sản phẩm mẫu và các tài khoản mặc định.
+
+**4. Chạy frontend và backend**
+
+Cách nhanh nhất, một lệnh chạy cả hai:
+
+```powershell
+npm run dev:all
+```
+
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:3001 (kiểm tra bằng `http://localhost:3001/api/health`)
+
+Hoặc chạy hai terminal riêng:
+
+```powershell
+# Terminal 1: backend (cổng 3001)
 npm run dev:server
+
+# Terminal 2: frontend (cổng 5173)
+npm run dev
 ```
 
-Open the URL printed by Vite. The development administrator account is:
+Nếu chỉ chạy `npm run dev` mà không chạy backend, terminal của Vite sẽ báo `http proxy error ... ECONNREFUSED`. Chạy thêm `npm run dev:server` là hết lỗi.
 
-```text
-Email:    admin@fashionhouse.local
-Password: Admin123!
-```
+**Tài khoản có sẵn**
+
+| Vai trò | Email | Mật khẩu |
+| :--- | :--- | :--- |
+| Quản trị viên (ADMIN) | `admin@fashionhouse.local` | `Admin123!` |
+| Khách hàng (CUSTOMER) | `customer@fashionhouse.local` | `Customer123!` |
+
+Khách hàng có sẵn đơn `#DH0001` đã hoàn tất, dùng để thử đánh giá sản phẩm. Tài khoản admin vào trang quản trị sản phẩm và đơn hàng.
+
+Khách chưa đăng nhập có thể xem và tìm kiếm sản phẩm. Khi bấm thêm vào giỏ, đặt hàng, đánh giá hoặc xem đơn hàng, hệ thống sẽ mở form đăng nhập.
+
+**Biến môi trường** (đặt trong `.env`)
+
+| Biến | Ý nghĩa | Mặc định |
+| :--- | :--- | :--- |
+| `PORT` | Cổng backend | `3001` |
+| `CLIENT_ORIGIN` | Địa chỉ frontend được phép gọi API | `http://localhost:5173` |
+| `DATABASE_URL` | Chuỗi kết nối PostgreSQL | xem `.env.example` |
+| `AUTH_SECRET` | Khóa ký token đăng nhập | đổi trước khi dùng thật |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_PHONE` | Tài khoản admin seed sẵn | `admin@fashionhouse.local` / `Admin123!` / `0900000000` |
+| `CUSTOMER_EMAIL`, `CUSTOMER_PASSWORD`, `CUSTOMER_PHONE` | Tài khoản khách seed sẵn | `customer@fashionhouse.local` / `Customer123!` / `0999888777` |
+
+Lưu ý: Vite proxy `/api` và `/uploads` tới `http://localhost:3001` (xem `vite.config.ts`). Nếu đổi `PORT`, phải sửa cả proxy này.
+
+**Các lệnh khác**
+
+| Lệnh | Tác dụng |
+| :--- | :--- |
+| `npm run build` | Kiểm tra kiểu và build frontend, backend |
+| `docker compose stop` | Tắt PostgreSQL, giữ nguyên dữ liệu |
+| `docker compose down -v` | Tắt PostgreSQL và **xóa toàn bộ dữ liệu** (tài khoản, đơn hàng) |
+
+**Tải ảnh sản phẩm**
+
+Admin có thể tải ảnh JPEG, PNG hoặc WebP (tối đa 5 MB) khi thêm hoặc sửa sản phẩm. Ảnh được lưu vào `server/uploads/`, thư mục này không được đưa lên git. Ảnh sản phẩm mẫu nằm trong `public/images/products/` (xem `CREDITS.md` ở đó để biết giấy phép).
+
+**Xử lý lỗi thường gặp**
+
+- `ECONNREFUSED` trong terminal Vite: backend chưa chạy, chạy `npm run dev:server`.
+- Cổng 3001 hoặc 5173 đã bị chiếm: tắt tiến trình đang dùng cổng đó.
+- `docker compose` báo lỗi kết nối: mở Docker Desktop trước.
+- Ảnh sản phẩm không hiện sau khi đổi cấu hình: tắt và chạy lại `npm run dev:all`.
+- Log có dòng `Using local JSON storage fallback`: PostgreSQL chưa bật, dữ liệu đang lưu trong file JSON.
 
 The backend endpoints currently include:
 
