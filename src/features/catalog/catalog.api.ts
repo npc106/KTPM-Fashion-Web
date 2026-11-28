@@ -293,6 +293,13 @@ export async function fetchAdminProducts(): Promise<ProductItem[]> {
   return res.products;
 }
 
+/** One size + colour line with its own stock, as entered by the admin. */
+export interface AdminVariantInput {
+  size: string;
+  color: string;
+  stockQuantity: number;
+}
+
 export async function createAdminProductApi(payload: {
   nameVi: string;
   nameEn: string;
@@ -301,9 +308,7 @@ export async function createAdminProductApi(payload: {
   category: ProductCategory;
   price: number;
   image?: string;
-  sizes: string[];
-  colors: string[];
-  stockPerVariant: number;
+  variants: AdminVariantInput[];
 }): Promise<ProductItem> {
   const res = await apiFetch<{ product: ProductItem }>("/api/products", {
     method: "POST",
@@ -322,9 +327,7 @@ export async function updateAdminProductApi(
     category: ProductCategory;
     price: number;
     image?: string;
-    sizes?: string[];
-    colors?: string[];
-    stockPerVariant?: number;
+    variants?: AdminVariantInput[];
   },
 ): Promise<ProductItem> {
   const res = await apiFetch<{ product: ProductItem }>(

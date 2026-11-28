@@ -48,6 +48,8 @@ function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [session, setSession] = useState<AuthSession>();
   const [isRestoring, setIsRestoring] = useState(true);
+  // Guests browse the shop by default; the auth form is only shown on demand.
+  const [showAuthForm, setShowAuthForm] = useState(false);
 
   useEffect(() => {
     void restoreSession().then((restored) => {
@@ -96,6 +98,7 @@ function App() {
       if (mode === "login") {
         const nextSession = await login(loginValues);
         setSession(nextSession);
+        setShowAuthForm(false);
         setFeedback({ type: "success", message: t("success") });
       } else {
         await register(registerValues);
@@ -148,6 +151,7 @@ function App() {
   if (session) {
     return (
       <CatalogPage
+        key="member"
         user={session.user}
         onUserUpdated={(updatedUser) =>
           setSession((cur) => (cur ? { ...cur, user: updatedUser } : cur))
@@ -155,6 +159,20 @@ function App() {
         onLogout={() => {
           logout();
           setSession(undefined);
+        }}
+      />
+    );
+  }
+
+  if (!showAuthForm) {
+    return (
+      <CatalogPage
+        key="guest"
+        onRequireLogin={() => {
+          setMode("login");
+          setErrors({});
+          setFeedback(undefined);
+          setShowAuthForm(true);
         }}
       />
     );
@@ -191,6 +209,13 @@ function App() {
         </button>
 
         <div className="form-content">
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => setShowAuthForm(false)}
+          >
+            {t("backToShop")}
+          </button>
           <p className="eyebrow">{t("eyebrow")}</p>
           <h1>{isRegistering ? t("registerTitle") : t("title")}</h1>
           <p className="subtitle">

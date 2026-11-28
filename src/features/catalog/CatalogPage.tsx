@@ -5,6 +5,7 @@ import {
   updateMyProfileApi,
 } from "../auth/auth.api";
 import type { AuthSession } from "../auth/auth.types";
+import { isValidPhone } from "../auth/contact.rules";
 import {
   addCartItemApi,
   cancelCustomerOrderApi,
@@ -35,9 +36,12 @@ interface CartItem {
 }
 
 interface CatalogPageProps {
+  /** Undefined when browsing as a guest. */
   user?: AuthSession["user"];
   onUserUpdated?: (user: AuthSession["user"]) => void;
-  onLogout: () => void;
+  onLogout?: () => void;
+  /** Called when a guest tries an action that needs an account. */
+  onRequireLogin?: () => void;
 }
 
 type Screen = "products" | "detail" | "orders" | "profile";
@@ -113,9 +117,30 @@ function ProductVisual({
   );
 }
 
-function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
+function CatalogPage({
+  user,
+  onUserUpdated,
+  onLogout,
+  onRequireLogin,
+}: CatalogPageProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "en" ? "en" : "vi";
+  const isGuest = !user;
+
+  /** Sends a guest to the login form with a hint; no-op for signed-in users. */
+  function promptLogin() {
+    showToast(t("loginToContinue"));
+    onRequireLogin?.();
+  }
+
+  /** Runs `action` only for signed-in users; guests are sent to the login form. */
+  function ifSignedIn(action: () => void) {
+    if (isGuest) {
+      promptLogin();
+      return;
+    }
+    action();
+  }
 
   const [screen, setScreen] = useState<Screen>("products");
   const [catalogProducts, setCatalogProducts] = useState<ProductItem[]>([]);
@@ -228,6 +253,8 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
     void (async () => {
       const loadedProducts = await fetchProducts();
       setCatalogProducts(loadedProducts);
+      // Guests only see the public catalog; cart/orders/notifications need an account.
+      if (!user) return;
       try {
         const [serverCart, customerOrders, userNotifs] = await Promise.all([
           fetchCart(),
@@ -368,6 +395,10 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
     size = selectedSize,
     color = selectedColor,
   ) {
+    if (isGuest) {
+      promptLogin();
+      return;
+    }
     try {
       const updatedCart = await addCartItemApi({
         productId: product.id,
@@ -431,6 +462,10 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
   async function handleReviewSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedProduct) return;
+    if (isGuest) {
+      promptLogin();
+      return;
+    }
     if (reviewComment.trim().length < 2) {
       setReviewFeedback({
         type: "error",
@@ -482,6 +517,10 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
   }
 
   function openCheckoutModal() {
+    if (isGuest) {
+      promptLogin();
+      return;
+    }
     if (cart.length === 0) return;
     setShowCart(false);
     setCheckoutError(undefined);
@@ -494,13 +533,13 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
     event.preventDefault();
     if (
       !receiverName.trim() ||
-      !/^\d{10}$/.test(receiverPhone.trim()) ||
+      !isValidPhone(receiverPhone) ||
       !shippingAddress.trim()
     ) {
       setCheckoutError(
         locale === "en"
-          ? "Please enter receiver name, a 10-digit phone number, and shipping address."
-          : "Vui lòng nhập đầy đủ họ tên, số điện thoại 10 chữ số và địa chỉ nhận hàng.",
+          ? "Please enter receiver name, a valid phone number (8-15 digits), and shipping address."
+          : "Vui lòng nhập đầy đủ họ tên, số điện thoại hợp lệ (8-15 chữ số) và địa chỉ nhận hàng.",
       );
       return;
     }
@@ -558,6 +597,10 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
   }
 
   async function handleOpenNotifications() {
+    if (isGuest) {
+      promptLogin();
+      return;
+    }
     setShowNotifications((prev) => !prev);
     if (!showNotifications && unreadNotifCount > 0) {
       await markAllNotificationsReadApi().catch(() => undefined);
@@ -591,17 +634,20 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
             <button
               className={screen === "orders" ? "active" : ""}
               type="button"
-              onClick={() => setScreen("orders")}
+              onClick={() => ifSignedIn(() => setScreen("orders"))}
             >
               {t("myOrders")} ({orders.length})
             </button>
-            <button type="button" onClick={() => setShowCart(true)}>
+            <button
+              type="button"
+              onClick={() => ifSignedIn(() => setShowCart(true))}
+            >
               {t("cartCount", { count: cartCount })}
             </button>
             <button
               className={screen === "profile" ? "active" : ""}
               type="button"
-              onClick={() => setScreen("profile")}
+              onClick={() => ifSignedIn(() => setScreen("profile"))}
             >
               {t("myProfile")}
             </button>
@@ -638,25 +684,37 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
           <button
             className="reference-icon"
             type="button"
-            onClick={() => setShowCart(true)}
+            onClick={() => ifSignedIn(() => setShowCart(true))}
           >
             ♧<i>{cartCount}</i>
           </button>
-          <button
-            className="profile-icon"
-            type="button"
-            onClick={() => setScreen("profile")}
-            title={user?.fullName ?? t("myProfile")}
-          >
-            ♙
-          </button>
-          <button
-            className="header-logout-btn"
-            type="button"
-            onClick={onLogout}
-          >
-            {t("logout")}
-          </button>
+          {user ? (
+            <>
+              <button
+                className="profile-icon"
+                type="button"
+                onClick={() => setScreen("profile")}
+                title={user.fullName ?? t("myProfile")}
+              >
+                ♙
+              </button>
+              <button
+                className="header-logout-btn"
+                type="button"
+                onClick={onLogout}
+              >
+                {t("logout")}
+              </button>
+            </>
+          ) : (
+            <button
+              className="header-logout-btn"
+              type="button"
+              onClick={() => onRequireLogin?.()}
+            >
+              {t("login")}
+            </button>
+          )}
         </div>
       </header>
 
@@ -1160,7 +1218,7 @@ function CatalogPage({ user, onUserUpdated, onLogout }: CatalogPageProps) {
                   setProfileFeedback(undefined);
                   if (
                     profileName.trim().length < 2 ||
-                    !/^\d{10}$/.test(profilePhone.trim())
+                    !isValidPhone(profilePhone)
                   ) {
                     setProfileFeedback({
                       type: "error",

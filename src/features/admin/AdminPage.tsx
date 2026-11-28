@@ -4,6 +4,7 @@ import { getAccessToken } from "../auth/auth.api";
 import type { AuthSession } from "../auth/auth.types";
 import {
   createAdminProductApi,
+  type AdminVariantInput,
   fetchAdminOrders,
   fetchAdminProducts,
   fetchAdminReviews,
@@ -53,6 +54,24 @@ function formatDate(iso: string, locale: "vi" | "en") {
   }
 }
 
+const VARIANT_DEFAULT_STOCK = 25;
+
+/** Comma-separated input -> unique, trimmed, non-empty labels. */
+function splitList(input: string): string[] {
+  return Array.from(
+    new Set(
+      input
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
+}
+
+function stockKey(size: string, color: string): string {
+  return `${size}\u0000${color}`;
+}
+
 function AdminPage({ user, onLogout }: AdminPageProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "en" ? "en" : "vi";
@@ -84,9 +103,15 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
   const [descriptionEn, setDescriptionEn] = useState("");
   const [category, setCategory] = useState<ProductCategory>("CLOTHING");
   const [price, setPrice] = useState(450000);
-  const [stockPerVariant, setStockPerVariant] = useState(25);
+  const [stockGrid, setStockGrid] = useState<Record<string, number>>({});
   const [sizesInput, setSizesInput] = useState("S, M, L");
   const [colorsInput, setColorsInput] = useState("Đen, Be");
+  const sizeList = splitList(sizesInput);
+  const colorList = splitList(colorsInput);
+
+  function stockFor(size: string, color: string): number {
+    return stockGrid[stockKey(size, color)] ?? VARIANT_DEFAULT_STOCK;
+  }
 
   function flashMessage(msg: string) {
     setStatusMessage(msg);
@@ -195,14 +220,12 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
     setPrice(p.price);
     setSizesInput(p.sizes.join(", "));
     setColorsInput(p.colors.join(", "));
-    const avgStock =
-      p.variants && p.variants.length > 0
-        ? Math.round(
-            p.variants.reduce((s, v) => s + v.stockQuantity, 0) /
-              p.variants.length,
-          )
-        : 20;
-    setStockPerVariant(avgStock);
+    // Keep each size+colour line's own stock; nothing is averaged.
+    const grid: Record<string, number> = {};
+    for (const v of p.variants ?? []) {
+      grid[stockKey(v.size, v.color)] = v.stockQuantity;
+    }
+    setStockGrid(grid);
   }
 
   function resetProductForm() {
@@ -213,7 +236,7 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
     setDescriptionEn("");
     setCategory("CLOTHING");
     setPrice(450000);
-    setStockPerVariant(25);
+    setStockGrid({});
     setSizesInput("S, M, L");
     setColorsInput("Đen, Be");
   }
@@ -221,14 +244,21 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
   async function handleSaveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(undefined);
-    const sizes = sizesInput
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const colors = colorsInput
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
+    const variants: AdminVariantInput[] = sizeList.flatMap((size) =>
+      colorList.map((color) => ({
+        size,
+        color,
+        stockQuantity: stockFor(size, color),
+      })),
+    );
+    if (variants.length === 0) {
+      setError(
+        locale === "en"
+          ? "Enter at least one size and one colour."
+          : "Cần nhập ít nhất một size và một màu.",
+      );
+      return;
+    }
 
     try {
       if (editingProductId) {
@@ -239,9 +269,7 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
           descriptionEn,
           category,
           price: Number(price),
-          sizes,
-          colors,
-          stockPerVariant: Number(stockPerVariant),
+          variants,
         });
         setProducts((prev) =>
           prev.map((p) => (p.id === editingProductId ? updated : p)),
@@ -257,9 +285,7 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
           descriptionEn,
           category,
           price: Number(price),
-          sizes,
-          colors,
-          stockPerVariant: Number(stockPerVariant),
+          variants,
         });
         setProducts((prev) => [created, ...prev]);
         flashMessage(
@@ -632,15 +658,59 @@ function AdminPage({ user, onLogout }: AdminPageProps) {
                     onChange={(e) => setColorsInput(e.target.value)}
                   />
                 </label>
-                <label>
-                  {t("productStock")}
-                  <input
-                    type="number"
-                    min={0}
-                    value={stockPerVariant}
-                    onChange={(e) => setStockPerVariant(Number(e.target.value))}
-                  />
-                </label>
+              </div>
+              <div className="variant-stock">
+                <p className="variant-stock-title">
+                  {locale === "en"
+                    ? "Stock per size and colour"
+                    : "Tồn kho theo từng size và màu"}
+                </p>
+                {sizeList.length === 0 || colorList.length === 0 ? (
+                  <p className="variant-stock-empty">
+                    {locale === "en"
+                      ? "Enter at least one size and one colour above."
+                      : "Nhập ít nhất một size và một màu ở trên."}
+                  </p>
+                ) : (
+                  <div className="variant-stock-scroll">
+                    <table className="variant-stock-table">
+                      <thead>
+                        <tr>
+                          <th>{t("size")} \ {t("color")}</th>
+                          {colorList.map((color) => (
+                            <th key={color}>{color}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sizeList.map((size) => (
+                          <tr key={size}>
+                            <th>{size}</th>
+                            {colorList.map((color) => (
+                              <td key={color}>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  aria-label={`${size} / ${color}`}
+                                  value={stockFor(size, color)}
+                                  onChange={(e) =>
+                                    setStockGrid((prev) => ({
+                                      ...prev,
+                                      [stockKey(size, color)]: Math.max(
+                                        0,
+                                        Number(e.target.value) || 0,
+                                      ),
+                                    }))
+                                  }
+                                />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
               <div className="admin-form-actions">
                 <button type="submit" className="save-order-btn">

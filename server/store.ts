@@ -8,6 +8,7 @@ import {
   type UserRole,
   type UserStatus,
 } from "./auth.js";
+import { normalizePhone, phoneCheckSql } from "./validation.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const DATA_DIR = path.resolve(process.cwd(), "server", "data");
@@ -81,7 +82,7 @@ export async function checkDatabaseConnection(): Promise<void> {
         id UUID PRIMARY KEY,
         full_name VARCHAR(50) NOT NULL,
         email VARCHAR(254) NOT NULL UNIQUE,
-        phone VARCHAR(10) NOT NULL UNIQUE CHECK (phone ~ '^[0-9]{10}$'),
+        phone VARCHAR(20) NOT NULL UNIQUE CHECK (${phoneCheckSql("phone")}),
         password_hash TEXT NOT NULL,
         role VARCHAR(10) NOT NULL CHECK (role IN ('CUSTOMER', 'ADMIN')),
         status VARCHAR(10) NOT NULL DEFAULT 'ACTIVE'
@@ -89,6 +90,11 @@ export async function checkDatabaseConnection(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+      -- Migrate databases created with the old 10-digit rule (idempotent).
+      ALTER TABLE identity_service.users ALTER COLUMN phone TYPE VARCHAR(20);
+      ALTER TABLE identity_service.users DROP CONSTRAINT IF EXISTS users_phone_check;
+      ALTER TABLE identity_service.users ADD CONSTRAINT users_phone_check
+        CHECK (${phoneCheckSql("phone")});
     `);
     isPostgresConnected = true;
     console.log("[Database] Connected to PostgreSQL (Database per Service).");
@@ -157,7 +163,7 @@ export async function createUser(
     const users = readLocalUsers();
     if (
       users.some(
-        (u) => u.email === normalizedEmail || u.phone === phone.trim(),
+        (u) => u.email === normalizedEmail || u.phone === normalizePhone(phone),
       )
     ) {
       const err = new Error("Duplicate account") as Error & { code?: string };
@@ -168,7 +174,7 @@ export async function createUser(
       id: randomUUID(),
       fullName: fullName.trim(),
       email: normalizedEmail,
-      phone: phone.trim(),
+      phone: normalizePhone(phone),
       passwordHash: hashPassword(password),
       role,
       status: "ACTIVE",
@@ -218,7 +224,7 @@ export async function updateUserProfile(
   phone: string,
 ): Promise<StoredUser | undefined> {
   const trimmedName = fullName.trim();
-  const trimmedPhone = phone.trim();
+  const trimmedPhone = normalizePhone(phone);
   if (!isPostgresConnected) {
     const users = readLocalUsers();
     if (users.some((u) => u.id !== id && u.phone === trimmedPhone)) {

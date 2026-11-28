@@ -3542,3 +3542,32 @@ input::placeholder {
     grid-template-columns: 1fr;
   }
 }
+
+/* Admin: stock per size × colour grid */
+.variant-stock {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+.variant-stock-title {
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.variant-stock-empty {
+  color: #888;
+  margin: 0;
+}
+.variant-stock-scroll {
+  overflow-x: auto;
+}
+.variant-stock-table {
+  border-collapse: collapse;
+}
+.variant-stock-table th,
+.variant-stock-table td {
+  border: 1px solid #ddd;
+  padding: 4px 8px;
+  text-align: center;
+}
+.variant-stock-table input {
+  width: 80px;
+}

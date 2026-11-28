@@ -27,8 +27,11 @@ import {
   updateUserRole,
   updateUserStatus,
 } from "./store.js";
+import { isValidEmail, isValidPhone, normalizePhone } from "./validation.js";
 import {
   createCatalogProduct,
+  normalizeVariantInputs,
+  type VariantInput,
   createProductReview,
   ensureCatalogSchemaAndSeed,
   getCatalogProductById,
@@ -168,13 +171,13 @@ app.post("/api/auth/register", async (request, response, next) => {
     >;
     const normalizedEmail =
       typeof email === "string" ? email.trim().toLowerCase() : "";
-    const normalizedPhone = typeof phone === "string" ? phone.trim() : "";
+    const normalizedPhone = typeof phone === "string" ? normalizePhone(phone) : "";
     if (
       typeof fullName !== "string" ||
       fullName.trim().length < 2 ||
       fullName.trim().length > 50 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
-      !/^\d{10}$/.test(normalizedPhone) ||
+      !isValidEmail(normalizedEmail) ||
+      !isValidPhone(normalizedPhone) ||
       typeof password !== "string" ||
       password.length < 6
     ) {
@@ -288,11 +291,11 @@ app.patch(
         fullName.trim().length < 2 ||
         fullName.trim().length > 50 ||
         typeof phone !== "string" ||
-        !/^\d{10}$/.test(phone.trim())
+        !isValidPhone(phone)
       ) {
         response.status(400).json({
           code: "VALIDATION_ERROR",
-          message: "Full name (2-50 chars) and 10-digit phone are required",
+          message: "Full name (2-50 chars) and a valid phone number (8-15 digits) are required",
         });
         return;
       }
@@ -300,7 +303,7 @@ app.patch(
         const updated = await updateUserProfile(
           currentUser.id,
           fullName,
-          phone,
+          normalizePhone(phone),
         );
         if (!updated) {
           response
@@ -536,15 +539,15 @@ app.post(
         category?: ProductCategory;
         price?: number;
         image?: string;
-        sizes?: string[];
-        colors?: string[];
-        stockPerVariant?: number;
+        variants?: VariantInput[];
       };
       if (
         !body.nameVi?.trim() ||
         !body.nameEn?.trim() ||
         typeof body.price !== "number" ||
-        body.price < 0
+        body.price < 0 ||
+        !Array.isArray(body.variants) ||
+        normalizeVariantInputs(body.variants).length === 0
       ) {
         response.status(400).json({
           code: "VALIDATION_ERROR",
@@ -566,10 +569,7 @@ app.post(
         category,
         price: body.price,
         image: body.image,
-        sizes: Array.isArray(body.sizes) ? body.sizes : ["S", "M", "L"],
-        colors: Array.isArray(body.colors) ? body.colors : ["Đen", "Be"],
-        stockPerVariant:
-          typeof body.stockPerVariant === "number" ? body.stockPerVariant : 20,
+        variants: body.variants ?? [],
       });
       response.status(201).json({ product: created });
     } catch (error) {
@@ -593,15 +593,16 @@ app.put(
         category?: ProductCategory;
         price?: number;
         image?: string;
-        sizes?: string[];
-        colors?: string[];
-        stockPerVariant?: number;
+        variants?: VariantInput[];
       };
       if (
         !body.nameVi?.trim() ||
         !body.nameEn?.trim() ||
         typeof body.price !== "number" ||
-        body.price < 0
+        body.price < 0 ||
+        (body.variants !== undefined &&
+          (!Array.isArray(body.variants) ||
+            normalizeVariantInputs(body.variants).length === 0))
       ) {
         response.status(400).json({
           code: "VALIDATION_ERROR",
@@ -623,9 +624,7 @@ app.put(
         category,
         price: body.price,
         image: body.image,
-        sizes: body.sizes,
-        colors: body.colors,
-        stockPerVariant: body.stockPerVariant,
+        variants: body.variants,
       });
       if (!updated) {
         response
@@ -1056,13 +1055,13 @@ app.post(
       if (
         !receiverName?.trim() ||
         !receiverPhone?.trim() ||
-        !/^\d{10}$/.test(receiverPhone.trim()) ||
+        !isValidPhone(receiverPhone) ||
         !shippingAddress?.trim()
       ) {
         response.status(400).json({
           code: "VALIDATION_ERROR",
           message:
-            "Valid receiver name, 10-digit phone and shipping address are required",
+            "Valid receiver name, phone number (8-15 digits) and shipping address are required",
         });
         return;
       }

@@ -642,6 +642,43 @@ export async function getCatalogProductById(
   return all.find((p) => p.id === productId);
 }
 
+export interface VariantInput {
+  size: string;
+  color: string;
+  stockQuantity: number;
+}
+
+/**
+ * Cleans admin-entered variants: trims labels, drops blank size/colour,
+ * merges duplicate size+colour pairs (last one wins) and clamps stock to a
+ * non-negative integer. Each size+colour pair is its own stock line.
+ */
+export function normalizeVariantInputs(
+  variants: VariantInput[],
+): VariantInput[] {
+  const byKey = new Map<string, VariantInput>();
+  for (const variant of variants) {
+    const size = String(variant.size ?? "").trim();
+    const color = String(variant.color ?? "").trim();
+    if (!size || !color) continue;
+    const stock = Number.isFinite(variant.stockQuantity)
+      ? Math.max(0, Math.round(variant.stockQuantity))
+      : 0;
+    byKey.set(`${size}\u0000${color}`, { size, color, stockQuantity: stock });
+  }
+  return Array.from(byKey.values());
+}
+
+function deriveOptions(variants: VariantInput[]): {
+  sizes: string[];
+  colors: string[];
+} {
+  return {
+    sizes: Array.from(new Set(variants.map((v) => v.size))),
+    colors: Array.from(new Set(variants.map((v) => v.color))),
+  };
+}
+
 export async function createCatalogProduct(input: {
   nameVi: string;
   nameEn: string;
@@ -650,32 +687,27 @@ export async function createCatalogProduct(input: {
   category: ProductCategory;
   price: number;
   image?: string;
-  sizes: string[];
-  colors: string[];
-  stockPerVariant: number;
+  variants: VariantInput[];
 }): Promise<CatalogProduct> {
   const id = randomUUID();
   const imageUrl =
     input.image?.trim() ||
     "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85";
-  const sizes = input.sizes.length > 0 ? input.sizes : ["M"];
-  const colors = input.colors.length > 0 ? input.colors : ["Đen"];
-  const stock = Math.max(0, Math.round(input.stockPerVariant));
+  const variantInputs = normalizeVariantInputs(input.variants);
+  if (variantInputs.length === 0) {
+    throw new Error("At least one size/colour variant is required");
+  }
+  const { sizes, colors } = deriveOptions(variantInputs);
 
   if (!isPostgresConnected) {
     const store = readLocalCatalog();
-    const variants: ProductVariant[] = [];
-    for (const size of sizes) {
-      for (const color of colors) {
-        variants.push({
-          id: randomUUID(),
-          productId: id,
-          size: size.trim(),
-          color: color.trim(),
-          stockQuantity: stock,
-        });
-      }
-    }
+    const variants: ProductVariant[] = variantInputs.map((v) => ({
+      id: randomUUID(),
+      productId: id,
+      size: v.size,
+      color: v.color,
+      stockQuantity: v.stockQuantity,
+    }));
     const created: CatalogProduct = {
       id,
       category: input.category,
@@ -717,16 +749,13 @@ export async function createCatalogProduct(input: {
     ],
   );
 
-  for (const size of sizes) {
-    for (const color of colors) {
-      await pool.query(
-        `INSERT INTO catalog_service.product_variants
-          (id, product_id, size, color, stock_quantity)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (product_id, size, color) DO UPDATE SET stock_quantity = EXCLUDED.stock_quantity`,
-        [randomUUID(), id, size.trim(), color.trim(), stock],
-      );
-    }
+  for (const v of variantInputs) {
+    await pool.query(
+      `INSERT INTO catalog_service.product_variants
+        (id, product_id, size, color, stock_quantity)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [randomUUID(), id, v.size, v.color, v.stockQuantity],
+    );
   }
 
   const created = await getCatalogProductById(id);
@@ -744,11 +773,17 @@ export async function updateCatalogProduct(
     category: ProductCategory;
     price: number;
     image?: string;
-    sizes?: string[];
-    colors?: string[];
-    stockPerVariant?: number;
+    /** When omitted, existing variants and stock are left untouched. */
+    variants?: VariantInput[];
   },
 ): Promise<CatalogProduct | undefined> {
+  const variantInputs = input.variants
+    ? normalizeVariantInputs(input.variants)
+    : undefined;
+  if (variantInputs && variantInputs.length === 0) {
+    throw new Error("At least one size/colour variant is required");
+  }
+
   if (!isPostgresConnected) {
     const store = readLocalCatalog();
     const target = store.products.find((p) => p.id === productId);
@@ -764,23 +799,27 @@ export async function updateCatalogProduct(
       target.image = input.image.trim();
       target.images = [input.image.trim()];
     }
-    if (input.sizes && input.colors && typeof input.stockPerVariant === "number") {
-      target.sizes = input.sizes.length > 0 ? input.sizes : target.sizes;
-      target.colors = input.colors.length > 0 ? input.colors : target.colors;
-      const stock = Math.max(0, Math.round(input.stockPerVariant));
-      target.variants = [];
-      for (const s of target.sizes) {
-        for (const c of target.colors) {
-          target.variants.push({
-            id: randomUUID(),
-            productId,
-            size: s,
-            color: c,
-            stockQuantity: stock,
-          });
-        }
-      }
+    if (variantInputs) {
+      // Reuse ids of variants that still exist so references stay valid.
+      const previousIds = new Map(
+        target.variants.map((v) => [`${v.size}\u0000${v.color}`, v.id]),
+      );
+      target.variants = variantInputs.map((v) => ({
+        id:
+          previousIds.get(`${v.size}\u0000${v.color}`) ?? randomUUID(),
+        productId,
+        size: v.size,
+        color: v.color,
+        stockQuantity: v.stockQuantity,
+      }));
+      const { sizes, colors } = deriveOptions(variantInputs);
+      target.sizes = sizes;
+      target.colors = colors;
     }
+    target.totalStock = target.variants.reduce(
+      (s, v) => s + v.stockQuantity,
+      0,
+    );
     writeLocalCatalog(store);
     return getCatalogProductById(productId);
   }
@@ -812,24 +851,31 @@ export async function updateCatalogProduct(
     ],
   );
 
-  if (input.sizes && input.colors && typeof input.stockPerVariant === "number") {
-    const sizes = input.sizes.length > 0 ? input.sizes : existing.sizes;
-    const colors = input.colors.length > 0 ? input.colors : existing.colors;
-    const stock = Math.max(0, Math.round(input.stockPerVariant));
-
+  if (variantInputs) {
+    // Drop only the size/colour lines the admin removed.
     await pool.query(
-      `DELETE FROM catalog_service.product_variants WHERE product_id = $1`,
-      [productId],
+      `DELETE FROM catalog_service.product_variants pv
+       WHERE pv.product_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM unnest($2::text[], $3::text[]) AS k(size, color)
+           WHERE k.size = pv.size AND k.color = pv.color
+         )`,
+      [
+        productId,
+        variantInputs.map((v) => v.size),
+        variantInputs.map((v) => v.color),
+      ],
     );
-    for (const size of sizes) {
-      for (const color of colors) {
-        await pool.query(
-          `INSERT INTO catalog_service.product_variants
-            (id, product_id, size, color, stock_quantity)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [randomUUID(), productId, size.trim(), color.trim(), stock],
-        );
-      }
+    // Upsert the rest so each line keeps its id and gets its own stock.
+    for (const v of variantInputs) {
+      await pool.query(
+        `INSERT INTO catalog_service.product_variants
+          (id, product_id, size, color, stock_quantity)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (product_id, size, color)
+         DO UPDATE SET stock_quantity = EXCLUDED.stock_quantity`,
+        [randomUUID(), productId, v.size, v.color, v.stockQuantity],
+      );
     }
   }
 

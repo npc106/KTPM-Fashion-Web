@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { LoginRequest, RegisterRequest } from "./auth.types";
+import { isValidEmail, isValidPhone } from "./contact.rules";
 
 export interface LoginErrors {
   email?: string;
@@ -17,7 +18,7 @@ export interface RegisterErrors {
 export function validateLogin(values: LoginRequest, t: TFunction): LoginErrors {
   const errors: LoginErrors = {};
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
+  if (!isValidEmail(values.email)) {
     errors.email = t("invalidEmail");
   }
 
@@ -38,11 +39,11 @@ export function validateRegister(
     errors.fullName = t("requiredName");
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
+  if (!isValidEmail(values.email)) {
     errors.email = t("invalidEmail");
   }
 
-  if (!/^\d{10}$/.test(values.phone.trim())) {
+  if (!isValidPhone(values.phone)) {
     errors.phone = t("invalidPhone");
   }
 

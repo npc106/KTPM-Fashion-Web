@@ -88,22 +88,29 @@ docker compose ps
 
 ### Bước 5: Chạy Backend và Frontend
 
-Bạn cần mở **2 cửa sổ Terminal** song song tại thư mục dự án:
+Bạn có thể chọn **1 trong 2 cách** sau:
 
-**Terminal 1 — Chạy Backend API Gateway & Services (Cổng 3001):**
+#### Cách A: Chạy 1 lệnh duy nhất (Khuyên dùng)
+Chạy lệnh sau tại thư mục dự án (sẽ tự động chạy cả Backend cổng 3001 và Frontend cổng 5173 cùng lúc):
 ```powershell
-npm run dev:server
-```
-*Khi thấy dòng chữ sau là Backend đã sẵn sàng:*
-```text
-[Database] Connected to PostgreSQL (Database per Service).
-Fashion House API Gateway listening on http://localhost:3001
+npm run dev:all
 ```
 
-**Terminal 2 — Chạy Giao diện Frontend Vite (Cổng 5173):**
-```powershell
-npm run dev
-```
+#### Cách B: Chạy 2 cửa sổ Terminal song song
+- **Terminal 1 — Chạy Backend API Gateway & Services (Cổng 3001):**
+  ```powershell
+  npm run dev:server
+  ```
+  *Khi thấy dòng chữ sau là Backend đã sẵn sàng:*
+  ```text
+  Fashion House API Gateway listening on http://localhost:3001
+  ```
+
+- **Terminal 2 — Chạy Giao diện Frontend Vite (Cổng 5173):**
+  ```powershell
+  npm run dev
+  ```
+
 *Mở trình duyệt truy cập địa chỉ:* **`http://localhost:5173`**
 
 ---

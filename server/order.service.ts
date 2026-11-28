@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isPostgresConnected, pool } from "./store.js";
+import { isValidPhone, normalizePhone, phoneCheckSql } from "./validation.js";
 
 export type OrderStatus = "PENDING" | "SHIPPING" | "COMPLETED" | "CANCELLED";
 
@@ -91,7 +92,7 @@ export async function ensureOrderSchema(): Promise<void> {
       order_code VARCHAR(20) NOT NULL DEFAULT '',
       customer_id UUID NOT NULL,
       receiver_name VARCHAR(100) NOT NULL,
-      receiver_phone VARCHAR(10) NOT NULL CHECK (receiver_phone ~ '^[0-9]{10}$'),
+      receiver_phone VARCHAR(20) NOT NULL CHECK (${phoneCheckSql("receiver_phone")}),
       shipping_address TEXT NOT NULL,
       subtotal BIGINT NOT NULL CHECK (subtotal >= 0),
       status VARCHAR(10) NOT NULL DEFAULT 'PENDING'
@@ -106,6 +107,11 @@ export async function ensureOrderSchema(): Promise<void> {
       ADD COLUMN IF NOT EXISTS order_code VARCHAR(20) NOT NULL DEFAULT '';
     ALTER TABLE order_service.orders
       ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(120);
+    -- Migrate databases created with the old 10-digit rule (idempotent).
+    ALTER TABLE order_service.orders ALTER COLUMN receiver_phone TYPE VARCHAR(20);
+    ALTER TABLE order_service.orders DROP CONSTRAINT IF EXISTS orders_receiver_phone_check;
+    ALTER TABLE order_service.orders ADD CONSTRAINT orders_receiver_phone_check
+      CHECK (${phoneCheckSql("receiver_phone")});
 
     CREATE TABLE IF NOT EXISTS order_service.order_items (
       id UUID PRIMARY KEY,
@@ -126,8 +132,8 @@ export async function ensureDemoOrdersForCustomer(
   customerName: string,
   customerPhone: string,
 ): Promise<void> {
-  const validPhone = /^\d{10}$/.test(customerPhone)
-    ? customerPhone
+  const validPhone = isValidPhone(customerPhone)
+    ? normalizePhone(customerPhone)
     : "0901234567";
 
   if (!isPostgresConnected) {
