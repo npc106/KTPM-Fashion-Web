@@ -29,7 +29,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 890000,
     image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Ramallah_woman2.jpg/960px-Ramallah_woman2.jpg",
+      "/images/products/p01.jpg",
     colors: ["Đen", "Be"],
     sizes: ["S", "M", "L"],
     badge: "BEST_SELLER",
@@ -44,7 +44,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 589000,
     image:
-      "https://upload.wikimedia.org/wikipedia/commons/5/5f/Blouse.jpg",
+      "/images/products/p02.jpg",
     colors: ["Trắng", "Xanh navy", "Be"],
     sizes: ["S", "M", "L", "XL"],
     badge: "NEW",
@@ -59,7 +59,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 1250000,
     image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Skirt_suit.tif/lossy-page1-960px-Skirt_suit.tif.jpg",
+      "/images/products/p03.jpg",
     colors: ["Đen", "Be"],
     sizes: ["S", "M", "L"],
   },
@@ -73,7 +73,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 990000,
     image:
-      "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=900&q=85",
+      "/images/products/p04.jpg",
     colors: ["Đen", "Be"],
     sizes: ["ONE SIZE"],
     badge: "BEST_SELLER",
@@ -88,7 +88,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 549000,
     image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Trousers%2C_man%27s_%28AM_220-1%29.jpg/960px-Trousers%2C_man%27s_%28AM_220-1%29.jpg",
+      "/images/products/p05.jpg",
     colors: ["Xanh navy", "Be", "Rêu"],
     sizes: ["S", "M", "L", "XL"],
     badge: "NEW",
@@ -103,7 +103,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 280000,
     image:
-      "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=900&q=85",
+      "/images/products/p06.jpg",
     colors: ["Be"],
     sizes: ["ONE SIZE"],
   },
@@ -117,7 +117,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 299000,
     image:
-      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85",
+      "/images/products/p07.jpg",
     colors: ["Đen", "Trắng", "Xanh navy", "Be"],
     sizes: ["S", "M", "L", "XL"],
   },
@@ -131,7 +131,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 429000,
     image:
-      "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=900&q=85",
+      "/images/products/p08.jpg",
     colors: ["Trắng", "Be", "Rêu"],
     sizes: ["S", "M", "L", "XL"],
   },
@@ -145,7 +145,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 259000,
     image:
-      "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=900&q=85",
+      "/images/products/p09.jpg",
     colors: ["Be", "Đen", "Rêu"],
     sizes: ["ONE SIZE"],
   },
@@ -159,7 +159,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 349000,
     image:
-      "https://upload.wikimedia.org/wikipedia/commons/1/1b/Jawaharlal_Nehru_Khaki_Shorts.jpg",
+      "/images/products/p10.jpg",
     colors: ["Be", "Đen", "Xanh navy", "Rêu"],
     sizes: ["S", "M", "L", "XL"],
   },
@@ -173,7 +173,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 589000,
     image:
-      "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85",
+      "/images/products/p11.jpg",
     colors: ["Đen", "Rêu", "Xanh navy"],
     sizes: ["M", "L", "XL"],
     badge: "NEW",
@@ -188,7 +188,7 @@ export const mockProducts: MockProduct[] = [
     },
     price: 245000,
     image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Colored_silk_scarf_from_India_01.jpg/960px-Colored_silk_scarf_from_India_01.jpg",
+      "/images/products/p12.jpg",
     colors: ["Be", "Trắng", "Xanh navy"],
     sizes: ["ONE SIZE"],
   },
